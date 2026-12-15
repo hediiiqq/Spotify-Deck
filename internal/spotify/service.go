@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -82,6 +83,17 @@ func (r *Service) isTrackLiked(ctx context.Context, uri spotify.URI) (bool, erro
 
 }
 
+func (r *Service) formatArtist(artists []spotify.SimpleArtist) string {
+
+	artist := make([]string, len(artists))
+
+	for i, a := range artists {
+		artist[i] = a.Name
+	}
+	return strings.Join(artist, ", ")
+
+}
+
 func (r *Service) poll(ctx context.Context) {
 
 	SpState, err := r.client.PlayerState(ctx)
@@ -96,9 +108,7 @@ func (r *Service) poll(ctx context.Context) {
 	if SpState.Item != nil {
 
 		currentState.Name = SpState.Item.Name
-		if len(SpState.Item.Artists) > 0 {
-			currentState.Artist = SpState.Item.Artists[0].Name
-		}
+		currentState.Artist = r.formatArtist(SpState.Item.Artists)
 		currentState.ID = SpState.Item.ID.String()
 
 		r.mutex.RLock()
