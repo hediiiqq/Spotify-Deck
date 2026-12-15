@@ -131,7 +131,7 @@ func authenticate(ctx context.Context, auth *spotifyauth.Authenticator) (*oauth2
 
 }
 
-func NewClient(ctx context.Context, config *Config) (*spotify.Client, error) {
+func NewClient(ctx context.Context, config *Config) (*spotify.Client, *http.Client, error) {
 
 	auth := spotifyauth.New(spotifyauth.WithClientID(config.ClientID), spotifyauth.WithClientSecret(config.ClientSecret), spotifyauth.WithRedirectURL(config.RedirectURI),
 		spotifyauth.WithScopes(spotifyauth.ScopeUserReadCurrentlyPlaying, spotifyauth.ScopeUserReadPlaybackState, spotifyauth.ScopeUserModifyPlaybackState, spotifyauth.ScopeUserLibraryRead, spotifyauth.ScopeUserLibraryModify))
@@ -141,11 +141,11 @@ func NewClient(ctx context.Context, config *Config) (*spotify.Client, error) {
 	if err != nil {
 		token, err = authenticate(ctx, auth)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		err = saveToken(config.TokenPath, token)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
@@ -153,5 +153,5 @@ func NewClient(ctx context.Context, config *Config) (*spotify.Client, error) {
 
 	client := spotify.New(clientAuth)
 
-	return client, nil
+	return client, clientAuth, nil
 }

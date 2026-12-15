@@ -2,7 +2,12 @@ package spotify
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"io"
 	"log"
+	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -24,13 +29,57 @@ type State struct {
 }
 
 type Service struct {
-	client *spotify.Client
-	state  State
-	mutex  sync.RWMutex
+	client     *spotify.Client
+	state      State
+	httpClient *http.Client
+	mutex      sync.RWMutex
 }
 
-func NewService(client *spotify.Client) *Service {
-	return &Service{client: client}
+func NewService(client *spotify.Client, httpClient *http.Client) *Service {
+	return &Service{client: client, httpClient: httpClient}
+}
+
+func (r *Service) isTrackLiked(ctx context.Context, uri spotify.URI) (bool, error) {
+
+	adres := "https://api.spotify.com/v1/me/library/contains?uris=" + url.QueryEscape(string(uri))
+
+	req, err := http.NewRequestWithContext(ctx, "GET", adres, nil)
+
+	if err != nil {
+		return false, err
+	}
+	resp, err := r.httpClient.Do(req)
+
+	if err != nil {
+		return false, err
+	}
+	defer func(Body io.ReadCloser) {
+		err = Body.Close()
+		if err != nil {
+
+		}
+	}(resp.Body)
+
+	if resp.StatusCode != 200 {
+		fmt.Errorf("status code %v", resp.StatusCode)
+		return false, nil
+	}
+
+	var ans []bool
+
+	decoder := json.NewDecoder(resp.Body)
+
+	err = decoder.Decode(&ans)
+
+	if err != nil {
+		return false, err
+	}
+
+	if len(ans) == 0 {
+		return false, nil
+	}
+	return ans[0], nil
+
 }
 
 func (r *Service) poll(ctx context.Context) {
@@ -61,12 +110,12 @@ func (r *Service) poll(ctx context.Context) {
 		if prevID == currentState.ID {
 			currentState.Liked = prevLiked
 		} else {
-			liked, err := r.client.UserHasTracks(ctx, SpState.Item.ID)
+			liked, err := r.isTrackLiked(ctx, SpState.Item.URI)
 			if err != nil {
 				log.Println(err)
 			}
-			if len(liked) > 0 && err == nil {
-				currentState.Liked = liked[0]
+			if liked && err == nil {
+				currentState.Liked = liked
 			}
 		}
 

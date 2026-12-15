@@ -36,13 +36,13 @@ func main() {
 		TokenPath:    "token.json",
 	}
 
-	client, err := spotify.NewClient(ctx, &cfg)
+	client, httpClient, err := spotify.NewClient(ctx, &cfg)
 
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	service := spotify.NewService(client)
+	service := spotify.NewService(client, httpClient)
 
 	go service.Run(ctx)
 
