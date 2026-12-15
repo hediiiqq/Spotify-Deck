@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"spotify-deck/internal/spotify"
-	"time"
+	"spotify-deck/internal/ui"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/joho/godotenv"
 )
 
@@ -46,26 +46,12 @@ func main() {
 
 	go service.Run(ctx)
 
-	ticker := time.NewTicker(500 * time.Millisecond)
-
-	defer ticker.Stop()
-
-	for range ticker.C {
-
-		state := service.ReadState()
-		fmt.Printf(
-			"[%v] %s — %s | %s / %s | vol: %d%% | device: %s | liked: %v | id: %s | img: %s\n",
-			state.Playing,
-			state.Artist,
-			state.Name,
-			state.Progress.Truncate(time.Second),
-			state.Duration.Truncate(time.Second),
-			state.Volume,
-			state.Device,
-			state.Liked,
-			state.ID,
-			state.Image,
-		)
+	ebiten.SetWindowSize(800, 480)
+	ebiten.SetWindowTitle("SpotifyDeck")
+	app := ui.NewApp(ctx, service)
+	err = ebiten.RunGame(app)
+	if err != nil {
+		log.Fatal(err)
 	}
 
 }
