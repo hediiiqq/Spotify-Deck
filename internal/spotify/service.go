@@ -27,13 +27,16 @@ type State struct {
 	Device    string
 	Liked     bool
 	UpdatedAt time.Time
+	Uri       string
 }
 
 type Service struct {
-	client     *spotify.Client
-	state      State
-	httpClient *http.Client
-	mutex      sync.RWMutex
+	client       *spotify.Client
+	state        State
+	httpClient   *http.Client
+	mutex        sync.RWMutex
+	volTimer     *time.Timer
+	volUpdatedAt time.Time
 }
 
 func NewService(client *spotify.Client, httpClient *http.Client) *Service {
@@ -62,8 +65,10 @@ func (r *Service) isTrackLiked(ctx context.Context, uri spotify.URI) (bool, erro
 	}(resp.Body)
 
 	if resp.StatusCode != 200 {
-		fmt.Errorf("status code %v", resp.StatusCode)
-		return false, nil
+
+		err = fmt.Errorf("status code %v", resp.StatusCode)
+		return false, err
+
 	}
 
 	var ans []bool
@@ -115,6 +120,8 @@ func (r *Service) poll(ctx context.Context) {
 
 		prevID := r.state.ID
 		prevLiked := r.state.Liked
+		prevVol := r.state.Volume
+		lastVolUpdate := r.volUpdatedAt
 		r.mutex.RUnlock()
 
 		if prevID == currentState.ID {
@@ -136,8 +143,16 @@ func (r *Service) poll(ctx context.Context) {
 		currentState.Progress = time.Duration(SpState.Progress) * time.Millisecond
 		currentState.Duration = time.Duration(SpState.Item.Duration) * time.Millisecond
 		currentState.Volume = int(SpState.Device.Volume)
+
+		if time.Since(lastVolUpdate).Seconds() < 1.5 {
+			currentState.Volume = prevVol
+		} else {
+			currentState.Volume = int(SpState.Device.Volume)
+		}
+
 		currentState.Device = SpState.Device.Name
 		currentState.UpdatedAt = time.Now()
+		currentState.Uri = string(SpState.Item.URI)
 
 	}
 
