@@ -17,14 +17,16 @@ const outsideWidth = 800
 const outsideHeight = 480
 
 type App struct {
-	ctx      context.Context
-	service  *spotify.Service
-	state    spotify.State
-	coverUrl string
-	coverImg *ebiten.Image
-	bgImg    *ebiten.Image
-	coverCh  chan coverResult
-	fonts    *Fonts
+	ctx           context.Context
+	service       *spotify.Service
+	state         spotify.State
+	coverUrl      string
+	coverImg      *ebiten.Image
+	bgImg         *ebiten.Image
+	coverCh       chan coverResult
+	fonts         *Fonts
+	titleMarquee  *Marquee
+	artistMarquee *Marquee
 }
 
 func (a *App) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
@@ -33,12 +35,16 @@ func (a *App) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight
 }
 
 func NewApp(ctx context.Context, service *spotify.Service) *App {
+
+	titleMarquee := NewMarquee(373, 55)
+	artistMarquee := NewMarquee(373, 35)
+
 	coverCh := make(chan coverResult, 1)
 	fonts, err := loadFonts()
 	if err != nil {
 		log.Fatal(err)
 	}
-	return &App{ctx: ctx, service: service, coverCh: coverCh, fonts: fonts}
+	return &App{ctx: ctx, service: service, coverCh: coverCh, fonts: fonts, titleMarquee: titleMarquee, artistMarquee: artistMarquee}
 }
 
 func (a *App) Update() error {
@@ -118,6 +124,9 @@ func (a *App) Update() error {
 	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
 		a.service.AdjustVolume(a.ctx, -1)
 	}
+
+	a.titleMarquee.Update(a.state.Name, a.fonts.Title)
+	a.artistMarquee.Update(a.state.Artist, a.fonts.Artist)
 	return nil
 }
 
@@ -153,14 +162,8 @@ func (a *App) Draw(screen *ebiten.Image) {
 
 	}
 
-	nameOp := &text.DrawOptions{}
-	nameOp.GeoM.Translate(385, 145)
-	text.Draw(screen, a.state.Name, a.fonts.Title, nameOp)
-
-	artistOp := &text.DrawOptions{}
-	artistOp.GeoM.Translate(385, 200)
-	artistOp.ColorScale.ScaleWithColor(color.NRGBA{R: 255, G: 255, B: 255, A: 180})
-	text.Draw(screen, a.state.Artist, a.fonts.Artist, artistOp)
+	a.titleMarquee.Draw(screen, 385, 145, a.fonts.Title, color.White)
+	a.artistMarquee.Draw(screen, 385, 200, a.fonts.Artist, color.NRGBA{255, 255, 255, 180})
 
 	durationOp := &text.DrawOptions{}
 	durationOp.GeoM.Translate(42, 430)
@@ -169,6 +172,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 
 	allDurOp := &text.DrawOptions{}
 	allDurOp.GeoM.Translate(758, 430)
+	allDurOp.ColorScale.ScaleWithColor(color.NRGBA{R: 255, G: 255, B: 255, A: 170})
 	allDurOp.PrimaryAlign = text.AlignEnd
 	text.Draw(screen, formatDuration(a.state.Duration), a.fonts.Small, allDurOp)
 }
