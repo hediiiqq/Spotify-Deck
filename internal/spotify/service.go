@@ -31,12 +31,13 @@ type State struct {
 }
 
 type Service struct {
-	client       *spotify.Client
-	state        State
-	httpClient   *http.Client
-	mutex        sync.RWMutex
-	volTimer     *time.Timer
-	volUpdatedAt time.Time
+	client        *spotify.Client
+	state         State
+	httpClient    *http.Client
+	mutex         sync.RWMutex
+	volTimer      *time.Timer
+	volUpdatedAt  time.Time
+	seekUpdatedAt time.Time
 }
 
 func NewService(client *spotify.Client, httpClient *http.Client) *Service {
@@ -122,6 +123,9 @@ func (r *Service) poll(ctx context.Context) {
 		prevLiked := r.state.Liked
 		prevVol := r.state.Volume
 		lastVolUpdate := r.volUpdatedAt
+		prevProgress := r.state.Progress
+		prevUpdatedAt := r.state.UpdatedAt
+		lastSeekUpdated := r.seekUpdatedAt
 		r.mutex.RUnlock()
 
 		if prevID == currentState.ID {
@@ -139,10 +143,14 @@ func (r *Service) poll(ctx context.Context) {
 		if len(SpState.Item.Album.Images) > 0 {
 			currentState.Image = SpState.Item.Album.Images[0].URL
 		}
-		currentState.Playing = SpState.Playing
-		currentState.Progress = time.Duration(SpState.Progress) * time.Millisecond
-		currentState.Duration = time.Duration(SpState.Item.Duration) * time.Millisecond
-		currentState.Volume = int(SpState.Device.Volume)
+
+		if time.Since(lastSeekUpdated).Seconds() < 1.5 && prevID == currentState.ID {
+			currentState.Progress = prevProgress
+			currentState.UpdatedAt = prevUpdatedAt
+		} else {
+			currentState.Progress = time.Duration(SpState.Progress) * time.Millisecond
+			currentState.UpdatedAt = time.Now()
+		}
 
 		if time.Since(lastVolUpdate).Seconds() < 1.5 {
 			currentState.Volume = prevVol
@@ -150,10 +158,11 @@ func (r *Service) poll(ctx context.Context) {
 			currentState.Volume = int(SpState.Device.Volume)
 		}
 
+		currentState.Playing = SpState.Playing
 		currentState.Device = SpState.Device.Name
-		currentState.UpdatedAt = time.Now()
 		currentState.Uri = string(SpState.Item.URI)
-
+		currentState.Duration = time.Duration(SpState.Item.Duration) * time.Millisecond
+		currentState.Volume = int(SpState.Device.Volume)
 	}
 
 	r.mutex.Lock()

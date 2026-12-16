@@ -73,6 +73,7 @@ func (r *Service) Previous(ctx context.Context) error {
 
 func (r *Service) Seek(ctx context.Context, pos time.Duration) error {
 
+	r.seekUpdatedAt = time.Now()
 	err := r.client.Seek(ctx, int(pos.Milliseconds()))
 	if err != nil {
 		return err
@@ -150,6 +151,12 @@ func (r *Service) Devices(ctx context.Context) ([]Device, error) {
 			Type:   device.Type,
 			Active: device.Active,
 			Volume: int(device.Volume),
+		}
+	}
+	for i := range devicess {
+		if devicess[i].Active && i > 0 {
+			devicess[0], devicess[i] = devicess[i], devicess[0]
+			break
 		}
 	}
 	return devicess, nil

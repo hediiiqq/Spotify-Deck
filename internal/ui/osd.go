@@ -1,0 +1,145 @@
+package ui
+
+import (
+	"fmt"
+	"image/color"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
+
+var rectSeek uiRect = uiRect{385, 265, 373, 44}
+var rectPrev uiRect = uiRect{64, 392, 52, 46}
+var rectPlay uiRect = uiRect{128, 392, 72, 46}
+var rectNext uiRect = uiRect{212, 392, 52, 46}
+var rectLike uiRect = uiRect{276, 392, 52, 46}
+var rectDevice uiRect = uiRect{500, 392, 236, 46}
+
+func (a *App) drawVolumeOSD(screen *ebiten.Image) {
+
+	fillRoundedRect(screen, 210, 18, 380, 56, 46, color.NRGBA{20, 20, 24, 215})
+	strokeRoundedRect(screen, 210, 18, 380, 56, 46, 1.5, color.NRGBA{255, 255, 255, 55})
+
+	fillRoundedRect(screen, 268, 43, 235, 6, 3, color.NRGBA{255, 255, 255, 60})
+
+	fillW := 240 * float32(a.state.Volume) / 100
+
+	if fillW > 0 {
+		fillRoundedRect(screen, 268, 43, fillW, 6, 3, color.NRGBA{30, 215, 96, 255})
+		vector.FillCircle(screen, 268+fillW, 46, 8, color.NRGBA{30, 215, 96, 255}, true)
+	}
+
+	volOp := &text.DrawOptions{}
+	volOp.GeoM.Translate(560, 32)
+	volOp.PrimaryAlign = text.AlignEnd
+	text.Draw(screen, fmt.Sprintf("%d%%", a.state.Volume), a.fonts.Artist, volOp)
+
+	switch {
+	case a.state.Volume == 0:
+		drawIcon(screen, a.icons["Volume1"], 232, 34, 24, color.White)
+	case a.state.Volume > 0 && a.state.Volume <= 33:
+		drawIcon(screen, a.icons["Volume2"], 232, 34, 24, color.White)
+	case a.state.Volume > 33 && a.state.Volume <= 67:
+		drawIcon(screen, a.icons["Volume3"], 232, 34, 24, color.White)
+	case a.state.Volume > 67:
+		drawIcon(screen, a.icons["Volume4"], 232, 34, 24, color.White)
+
+	}
+
+}
+
+func (a *App) drawControlsOSD(screen *ebiten.Image) {
+
+	// капсула звука
+
+	fillRoundedRect(screen, rectSeek.x, rectSeek.y, rectSeek.w, rectSeek.h, 22, color.NRGBA{255, 255, 255, 26})
+	strokeRoundedRect(screen, rectSeek.x, rectSeek.y, rectSeek.w, rectSeek.h, 22, 1.5, color.NRGBA{255, 255, 255, 65})
+
+	// полоса звука
+
+	barX := rectSeek.x + 18
+	barW := rectSeek.w - 36
+	barY := rectSeek.y + 19
+
+	fillRoundedRect(screen, barX, barY, barW, 6, 3, color.NRGBA{255, 255, 255, 65})
+
+	if a.state.Duration > 0 {
+		fillW := barW * float32(a.state.Progress) / float32(a.state.Duration)
+
+		fillRoundedRect(screen, barX, barY, fillW, 6, 3, color.White)
+		vector.FillCircle(screen, barX+fillW, rectSeek.y+22, 8, color.White, true)
+	}
+
+	// таймеры
+
+	durationOp := &text.DrawOptions{} // таймер сколько прослушанно
+	durationOp.GeoM.Translate(385, 318)
+	durationOp.ColorScale.ScaleWithColor(color.NRGBA{R: 255, G: 255, B: 255, A: 170})
+	text.Draw(screen, formatDuration(a.state.Progress), a.fonts.Small, durationOp)
+
+	allDurOp := &text.DrawOptions{} // таймер всей длительности трека
+	allDurOp.GeoM.Translate(758, 318)
+	allDurOp.ColorScale.ScaleWithColor(color.NRGBA{R: 255, G: 255, B: 255, A: 170})
+	allDurOp.PrimaryAlign = text.AlignEnd
+	text.Draw(screen, formatDuration(a.state.Duration), a.fonts.Small, allDurOp)
+
+	// панель для кнопок
+
+	fillRoundedRect(screen, 42, 378, 716, 74, 22, color.NRGBA{255, 255, 255, 20})
+	strokeRoundedRect(screen, 42, 378, 716, 74, 22, 1.5, color.NRGBA{255, 255, 255, 65})
+
+	// кнопки play pause
+
+	fillRoundedRect(screen, rectPlay.x, rectPlay.y, rectPlay.w, rectPlay.h, 23, color.NRGBA{255, 255, 255, 55})
+	strokeRoundedRect(screen, rectPlay.x, rectPlay.y, rectPlay.w, rectPlay.h, 23, 1, color.NRGBA{255, 255, 255, 70})
+
+	if a.state.Playing {
+		fillRoundedRect(screen, 156, 405, 5, 20, 2, color.White)
+		fillRoundedRect(screen, 167, 405, 5, 20, 2, color.White)
+	} else {
+		fillTriangle(screen, 158, 404, 158, 426, 176, 415, color.White)
+	}
+
+	// кнопки prev next Like
+
+	// prev
+
+	fillRoundedRect(screen, 80, 406, 3.5, 18, 1.5, color.White)
+	fillTriangle(screen, 99, 406, 99, 424, 84, 415, color.White)
+
+	// next
+
+	fillTriangle(screen, 229, 406, 229, 424, 244, 415, color.White)
+	fillRoundedRect(screen, 245, 406, 3.5, 18, 1.5, color.White)
+
+	// like
+
+	var colorL color.NRGBA
+
+	if a.state.Liked {
+		colorL = color.NRGBA{30, 215, 96, 255}
+	} else {
+		colorL = color.NRGBA{165, 165, 175, 255}
+	}
+
+	vector.FillCircle(screen, 297, 412, 6, colorL, true)
+	vector.FillCircle(screen, 307, 412, 6, colorL, true)
+	fillTriangle(screen, 291.5, 414, 312.5, 414, 302, 426, colorL)
+
+	// device
+
+	fillRoundedRect(screen, rectDevice.x, rectDevice.y, rectDevice.w, rectDevice.h, 23, color.NRGBA{255, 255, 255, 25})
+	strokeRoundedRect(screen, rectDevice.x, rectDevice.y, rectDevice.w, rectDevice.h, 23, 1, color.NRGBA{255, 255, 255, 65})
+
+	deviceName := a.state.Device
+
+	if deviceName == "" {
+		deviceName = "Devices"
+	}
+
+	devOp := &text.DrawOptions{}
+	devOp.GeoM.Translate(618, 406)
+	devOp.PrimaryAlign = text.AlignCenter
+	text.Draw(screen, deviceName, a.fonts.Small, devOp)
+}

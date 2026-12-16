@@ -155,3 +155,18 @@ func dimColor(k colorKey, factor float64) color.RGBA {
 	return color.RGBA{uint8(r), uint8(g), uint8(b), 255}
 
 }
+
+func roundCover(src *ebiten.Image, size int, radius float32) *ebiten.Image {
+
+	out := ebiten.NewImage(size, size)
+
+	fillRoundedRect(out, 0, 0, float32(size), float32(size), radius, color.White)
+
+	op := &ebiten.DrawImageOptions{}
+	op.Filter = ebiten.FilterLinear
+	op.Blend = ebiten.BlendSourceIn
+	op.GeoM.Scale(float64(size)/float64(src.Bounds().Dx()), float64(size)/float64(src.Bounds().Dy()))
+	out.DrawImage(src, op)
+	return out
+
+}
