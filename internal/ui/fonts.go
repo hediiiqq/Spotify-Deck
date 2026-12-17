@@ -19,6 +19,7 @@ type Fonts struct {
 	Title  *text.GoTextFace
 	Artist *text.GoTextFace
 	Small  *text.GoTextFace
+	Medium *text.GoTextFace
 }
 
 func loadFonts() (*Fonts, error) {
@@ -43,6 +44,10 @@ func loadFonts() (*Fonts, error) {
 		Small: &text.GoTextFace{
 			Source: regulars,
 			Size:   16,
+		},
+		Medium: &text.GoTextFace{
+			Source: bolds,
+			Size:   17,
 		},
 	}, nil
 }

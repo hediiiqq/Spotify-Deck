@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 
+	_ "golang.org/x/image/webp"
+
 	"github.com/hajimehoshi/ebiten/v2"
 )
 

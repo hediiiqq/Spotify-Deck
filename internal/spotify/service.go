@@ -16,21 +16,22 @@ import (
 )
 
 type State struct {
-	ID        string
-	Name      string
-	Artist    string
-	Image     string
-	Playing   bool
-	Progress  time.Duration
-	Duration  time.Duration
-	Volume    int
-	Device    string
-	Liked     bool
-	UpdatedAt time.Time
-	Uri       string
-	IsDj      bool
-	Shuffle   bool
-	Repeat    string
+	ID         string
+	Name       string
+	Artist     string
+	Image      string
+	Playing    bool
+	Progress   time.Duration
+	Duration   time.Duration
+	Volume     int
+	Device     string
+	Liked      bool
+	UpdatedAt  time.Time
+	Uri        string
+	IsDj       bool
+	Shuffle    bool
+	Repeat     string
+	DeviceType string
 }
 
 type Service struct {
@@ -132,6 +133,8 @@ func (r *Service) poll(ctx context.Context) {
 		lastSeekUpdated := r.seekUpdatedAt
 		prevShuffle := r.state.Shuffle
 		prevRepeat := r.state.Repeat
+		lastShuffleUpdate := r.shuffleUpdatedAt
+		lastRepeatUpdate := r.repeatUpdatedAt
 		r.mutex.RUnlock()
 
 		if prevID == currentState.ID {
@@ -164,13 +167,13 @@ func (r *Service) poll(ctx context.Context) {
 			currentState.Volume = int(SpState.Device.Volume)
 		}
 
-		if time.Since(r.shuffleUpdatedAt).Seconds() < 1.5 {
+		if time.Since(lastShuffleUpdate).Seconds() < 1.5 {
 			currentState.Shuffle = prevShuffle
 		} else {
 			currentState.Shuffle = SpState.ShuffleState
 		}
 
-		if time.Since(r.repeatUpdatedAt).Seconds() < 1.5 {
+		if time.Since(lastRepeatUpdate).Seconds() < 1.5 {
 			currentState.Repeat = prevRepeat
 		} else {
 			currentState.Repeat = SpState.RepeatState
@@ -180,6 +183,7 @@ func (r *Service) poll(ctx context.Context) {
 		currentState.Device = SpState.Device.Name
 		currentState.Uri = string(SpState.Item.URI)
 		currentState.Duration = time.Duration(SpState.Item.Duration) * time.Millisecond
+		currentState.DeviceType = SpState.Device.Type
 
 	} else if SpState.Playing {
 		currentState.IsDj = true
@@ -187,6 +191,7 @@ func (r *Service) poll(ctx context.Context) {
 		currentState.Name = "DJ X"
 		currentState.Artist = "Spotify AI DJ"
 		currentState.UpdatedAt = time.Now()
+		currentState.DeviceType = SpState.Device.Type
 
 		r.mutex.RLock()
 

@@ -18,6 +18,7 @@ var rectDevice uiRect = uiRect{548, 26, 210, 42}
 var rectCover uiRect = uiRect{42, 44, 310, 310}
 var rectShuffle uiRect = uiRect{216, 392, 52, 46}
 var rectRepeat uiRect = uiRect{532, 392, 52, 46}
+var rectQueue uiRect = uiRect{684, 392, 52, 46}
 
 func (a *App) drawVolumeOSD(screen *ebiten.Image) {
 
@@ -142,9 +143,17 @@ func (a *App) drawControlsOSD(screen *ebiten.Image) {
 	}
 
 	devOp := &text.DrawOptions{}
-	devOp.GeoM.Translate(653, 39)
+	devOp.GeoM.Translate(665, 39)
 	devOp.PrimaryAlign = text.AlignCenter
-	text.Draw(screen, deviceName, a.fonts.Small, devOp)
+	text.Draw(screen, truncateRunes(deviceName, 16), a.fonts.Small, devOp)
+
+	icon := a.icons[a.state.DeviceType]
+
+	if icon == nil {
+		icon = a.icons["Speaker"]
+	}
+
+	drawIcon(screen, icon, float64(rectDevice.x+14), float64(rectDevice.y+11), 20, color.White)
 
 	// shuffle
 
@@ -174,5 +183,8 @@ func (a *App) drawControlsOSD(screen *ebiten.Image) {
 		}
 
 	}
+
+	// queue
+	drawIcon(screen, a.icons["Queue"], 699, 404, 22, color.NRGBA{255, 255, 255, 190})
 
 }

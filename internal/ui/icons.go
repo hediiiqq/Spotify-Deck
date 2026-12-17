@@ -35,7 +35,7 @@ func loadIcons() (map[string]*ebiten.Image, error) {
 		"Computer":   "icons/laptop-minimal.png",
 		"Smartphone": "icons/smartphone.png",
 		"Tablet":     "icons/tablet.png",
-		"Tv":         "icons/tv-minimal.png",
+		"TV":         "icons/tv-minimal.png",
 		"Speaker":    "icons/speaker.png",
 		"Spotify":    "icons/Spotify.png",
 		"Smartwatch": "icons/watch.png",
@@ -47,6 +47,7 @@ func loadIcons() (map[string]*ebiten.Image, error) {
 		"Shuffle":    "icons/shuffle.png",
 		"Repeat":     "icons/repeat.png",
 		"Repeat1":    "icons/repeat-1.png",
+		"Queue":      "icons/list-music.png",
 	}
 
 	res := make(map[string]*ebiten.Image)

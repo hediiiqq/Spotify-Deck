@@ -46,6 +46,24 @@ type App struct {
 	swipeCooldown                  time.Time
 	prevCoverImg                   *ebiten.Image
 	coverAlpha                     float64
+	drawerOpen                     bool
+	drawerAlpha                    float64
+	playlist                       []spotify.Playlist
+	playlistCh                     chan []spotify.Playlist
+	playlistCovers                 map[string]*ebiten.Image
+	plCoverCh                      chan coverResult
+	queue                          []spotify.QueueTrack
+	queueOpen                      bool
+	queueAlpha                     float64
+	queueCh                        chan []spotify.QueueTrack
+	queueBuf                       *ebiten.Image
+	queueCovers                    map[string]*ebiten.Image
+	queueCoverCh                   chan coverResult
+	queueScroll                    float64
+	queueDragActive                bool
+	queueDragStartY                int
+	queueDragLastY                 int
+	queueDragged                   bool
 }
 
 func (a *App) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
@@ -76,31 +94,46 @@ func NewApp(ctx context.Context, service *spotify.Service) *App {
 	}
 
 	devicesCh := make(chan []spotify.Device, 1)
-
 	coverCh := make(chan coverResult, 1)
+	playlistCh := make(chan []spotify.Playlist, 1)
+	plCoverCh := make(chan coverResult, 8)
+	queueCh := make(chan []spotify.QueueTrack, 1)
+	queueCoverCh := make(chan coverResult, 32)
+
+	playlistCovers := make(map[string]*ebiten.Image)
+	queueCovers := make(map[string]*ebiten.Image)
+	queueBuf := ebiten.NewImage(queueViewW, queueViewH)
+
 	fonts, err := loadFonts()
 	if err != nil {
 		log.Fatal(err)
 	}
 	return &App{
-		ctx:           ctx,
-		service:       service,
-		coverCh:       coverCh,
-		fonts:         fonts,
-		titleMarquee:  titleMarquee,
-		artistMarquee: artistMarquee,
-		devicesCh:     devicesCh,
-		icons:         iconS,
-		bgImg:         bgImg,
-		curC1:         curC1,
-		curC2:         curC2,
-		targetC1:      targetC1,
-		targetC2:      targetC2,
-		layer:         layer,
-		volAlpha:      volAlpha,
-		osdAlpha:      osdAlpha,
-		modalAlpha:    modalAlpha,
-		coverAlpha:    coverAlpha,
+		ctx:            ctx,
+		service:        service,
+		coverCh:        coverCh,
+		fonts:          fonts,
+		titleMarquee:   titleMarquee,
+		artistMarquee:  artistMarquee,
+		devicesCh:      devicesCh,
+		icons:          iconS,
+		bgImg:          bgImg,
+		curC1:          curC1,
+		curC2:          curC2,
+		targetC1:       targetC1,
+		targetC2:       targetC2,
+		layer:          layer,
+		volAlpha:       volAlpha,
+		osdAlpha:       osdAlpha,
+		modalAlpha:     modalAlpha,
+		coverAlpha:     coverAlpha,
+		playlistCovers: playlistCovers,
+		plCoverCh:      plCoverCh,
+		playlistCh:     playlistCh,
+		queueCh:        queueCh,
+		queueBuf:       queueBuf,
+		queueCovers:    queueCovers,
+		queueCoverCh:   queueCoverCh,
 	}
 }
 
@@ -141,6 +174,41 @@ func (a *App) Update() error {
 
 	}
 
+	select {
+	case list := <-a.playlistCh:
+		{
+			a.playlist = list
+			for _, p := range list {
+				if p.Image != "" && a.playlistCovers[p.ID] == nil {
+					id := p.ID
+					imgURL := p.Image
+
+					go func() {
+						img, err := downloadCover(imgURL)
+						if err != nil {
+							log.Println(err)
+							return
+						}
+						a.plCoverCh <- coverResult{
+							url: id,
+							img: img,
+						}
+					}()
+				}
+			}
+		}
+	default:
+	}
+	select {
+	case res := <-a.plCoverCh:
+		{
+			raw := ebiten.NewImageFromImage(res.img)
+			raw = roundCover(raw, 76, 10)
+			a.playlistCovers[res.url] = raw
+		}
+	default:
+	}
+
 	if a.state.IsDj && a.coverUrl != "DJX" {
 		a.coverUrl = "DJX"
 
@@ -157,6 +225,50 @@ func (a *App) Update() error {
 			a.devices = list
 		}
 	default:
+	}
+
+	select {
+	case list := <-a.queueCh:
+		a.queue = list
+		a.queueScroll = 0
+
+		seenURLs := make(map[string]bool)
+		for _, track := range list {
+			imgURL := track.Image
+			if imgURL == "" || seenURLs[imgURL] {
+				continue
+			}
+			if _, ok := a.queueCovers[imgURL]; ok {
+				continue
+			}
+			seenURLs[imgURL] = true
+			go func(u string) {
+				img, err := downloadCover(u)
+				if err != nil {
+					log.Println(err)
+					return
+				}
+				a.queueCoverCh <- coverResult{
+					url: u,
+					img: img,
+				}
+			}(imgURL)
+		}
+	default:
+	}
+
+queueCoverLoop:
+	for {
+		select {
+		case res := <-a.queueCoverCh:
+			if res.img == nil {
+				continue
+			}
+			raw := ebiten.NewImageFromImage(res.img)
+			a.queueCovers[res.url] = roundCover(raw, 48, 8)
+		default:
+			break queueCoverLoop
+		}
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
@@ -210,14 +322,21 @@ func (a *App) Update() error {
 
 	_, wheelY := ebiten.Wheel()
 
-	if wheelY > 0 {
-		a.service.AdjustVolume(a.ctx, 5)
-		a.volShowUntil = time.Now().Add(2 * time.Second)
-	}
+	if a.queueOpen {
+		if wheelY != 0 {
+			a.queueScroll -= wheelY * 36
+			a.clampQueueScroll()
+		}
+	} else {
+		if wheelY > 0 {
+			a.service.AdjustVolume(a.ctx, 5)
+			a.volShowUntil = time.Now().Add(2 * time.Second)
+		}
 
-	if wheelY < 0 {
-		a.service.AdjustVolume(a.ctx, -5)
-		a.volShowUntil = time.Now().Add(2 * time.Second)
+		if wheelY < 0 {
+			a.service.AdjustVolume(a.ctx, -5)
+			a.volShowUntil = time.Now().Add(2 * time.Second)
+		}
 	}
 
 	a.titleMarquee.Update(a.state.Name, a.fonts.Title)
@@ -231,8 +350,11 @@ func (a *App) Update() error {
 	a.volAlpha = lerp(a.volAlpha, targetAlpha(time.Now().Before(a.volShowUntil)), 0.18)
 	a.osdAlpha = lerp(a.osdAlpha, targetAlpha(a.osdVisible()), 0.18)
 	a.modalAlpha = lerp(a.modalAlpha, targetAlpha(a.devicesOpen), 0.18)
+	a.queueAlpha = lerp(a.queueAlpha, targetAlpha(a.queueOpen), 0.18)
 
 	a.coverAlpha = lerp(a.coverAlpha, 1.0, 0.12)
+
+	a.drawerAlpha = lerp(a.drawerAlpha, targetAlpha(a.drawerOpen), 0.18)
 
 	if a.coverAlpha == 1.0 {
 		a.prevCoverImg = nil
@@ -268,6 +390,16 @@ func (a *App) Update() error {
 
 				}
 			}
+		} else if a.queueOpen {
+			if rectQueueClose.contains(mx, my) {
+				a.queueOpen = false
+				a.queueDragActive = false
+			} else {
+				a.queueDragActive = true
+				a.queueDragStartY = my
+				a.queueDragLastY = my
+				a.queueDragged = false
+			}
 		} else {
 			a.dragActive = true
 			a.dragStartX = mx
@@ -277,8 +409,41 @@ func (a *App) Update() error {
 
 	}
 
+	if a.queueDragActive && ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+		dy := my - a.queueDragLastY
+		a.queueDragLastY = my
+		if math.Abs(float64(my-a.queueDragStartY)) > 8 {
+			a.queueDragged = true
+		}
+		a.queueScroll -= float64(dy)
+		a.clampQueueScroll()
+	}
+
+	if a.queueDragActive && inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft) {
+		a.queueDragActive = false
+		if !a.queueDragged {
+			idx := a.queueTrackIndexAt(mx, my)
+			if idx >= 0 {
+				uris := make([]string, 0, len(a.queue)-idx)
+				for _, t := range a.queue[idx:] {
+					if t.URI != "" {
+						uris = append(uris, t.URI)
+					}
+				}
+				if len(uris) > 0 {
+					go func() {
+						if err := a.service.PlayQueueFrom(a.ctx, uris); err != nil {
+							log.Println(err)
+						}
+					}()
+					a.queueOpen = false
+				}
+			}
+		}
+	}
+
 	if a.dragActive && ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
-		if a.dragOnCover {
+		if !a.drawerOpen && a.dragOnCover {
 			dx := float64(mx-a.dragStartX) * 0.5
 			if dx < -80 {
 				dx = -80
@@ -298,27 +463,58 @@ func (a *App) Update() error {
 		dx := float64(mx - a.dragStartX)
 		dy := float64(my - a.dragStartY)
 
-		if a.dragOnCover && math.Abs(dx) > 60 && math.Abs(dx) > math.Abs(dy) {
-
-			if dx < 0 {
-				go func() {
-					err := a.service.Next(a.ctx)
-					if err != nil {
-						return
-					}
-				}()
+		if a.drawerOpen {
+			if dy < -60 && math.Abs(dy) > math.Abs(dx) {
+				a.drawerOpen = false
 			} else {
-				go func() {
-					err := a.service.Previous(a.ctx)
-					if err != nil {
-						return
+				for i, pl := range a.playlist {
+					if i >= 8 {
+						break
 					}
-				}()
+					if playlistToggleRect(i).contains(mx, my) {
+						uri := pl.URI
+						go func() {
+							err := a.service.PlayContext(a.ctx, uri)
+							if err != nil {
+								log.Println(err)
+							}
+						}()
+						break
+					}
+				}
 			}
-
+			a.drawerOpen = false
 		} else {
-			a.handleTap(mx, my)
+			if dy > 60 && math.Abs(dy) > math.Abs(dx) {
+				a.drawerOpen = true
+				a.osdShowUntil = time.Now()
+				go func() {
+					playlists := a.service.Playlists(a.ctx)
+					a.playlistCh <- playlists
+				}()
+			} else if a.dragOnCover && math.Abs(dx) > 60 && math.Abs(dx) > math.Abs(dy) {
+
+				if dx < 0 {
+					go func() {
+						err := a.service.Next(a.ctx)
+						if err != nil {
+							return
+						}
+					}()
+				} else {
+					go func() {
+						err := a.service.Previous(a.ctx)
+						if err != nil {
+							return
+						}
+					}()
+				}
+
+			} else {
+				a.handleTap(mx, my)
+			}
 		}
+
 	}
 
 	twoFingers := false
@@ -326,17 +522,19 @@ func (a *App) Update() error {
 
 	touches := ebiten.AppendTouchIDs(nil)
 
-	if len(touches) == 2 {
-		x1, _ := ebiten.TouchPosition(touches[0])
-		x2, _ := ebiten.TouchPosition(touches[1])
-		twoFingers = true
-		a.dragActive = false
-		curX = float64(x1+x2) / 2.0
-	} else {
-		if ebiten.IsMouseButtonPressed(ebiten.MouseButtonRight) {
+	if !a.queueOpen && !a.devicesOpen {
+		if len(touches) == 2 {
+			x1, _ := ebiten.TouchPosition(touches[0])
+			x2, _ := ebiten.TouchPosition(touches[1])
 			twoFingers = true
 			a.dragActive = false
-			curX = float64(mx)
+			curX = float64(x1+x2) / 2.0
+		} else {
+			if ebiten.IsMouseButtonPressed(ebiten.MouseButtonRight) {
+				twoFingers = true
+				a.dragActive = false
+				curX = float64(mx)
+			}
 		}
 	}
 
@@ -427,6 +625,8 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.drawFadeLayer(screen, 1.0-a.osdAlpha, 0, a.drawIdleBar)
 	a.drawFadeLayer(screen, a.osdAlpha, 24, a.drawControlsOSD)
 	a.drawFadeLayer(screen, a.modalAlpha, 18, a.drawDevicesModal)
+	a.drawFadeLayer(screen, a.queueAlpha, 28, a.drawQueueModal)
+	a.drawFadeLayer(screen, a.drawerAlpha, -50, a.drawPlaylistDrawer)
 	a.drawFadeLayer(screen, a.volAlpha, -20, a.drawVolumeOSD)
 
 }
@@ -569,6 +769,19 @@ func (a *App) handleTap(mx, my int) {
 					}
 				}()
 				a.osdShowUntil = time.Now().Add(4 * time.Second)
+			}
+		case rectQueue.contains(mx, my):
+			{
+				a.queueOpen = true
+				a.osdShowUntil = time.Time{}
+				go func() {
+					q, err := a.service.Queue(a.ctx)
+					if err != nil {
+						log.Println(err)
+						return
+					}
+					a.queueCh <- q
+				}()
 			}
 		default:
 			a.osdShowUntil = time.Time{}
