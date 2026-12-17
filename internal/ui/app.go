@@ -538,17 +538,38 @@ func (a *App) handleTap(mx, my int) {
 			}
 			a.osdShowUntil = time.Now().Add(4 * time.Second)
 		case rectDevice.contains(mx, my):
-			a.devicesOpen = true
-			a.osdShowUntil = time.Time{}
-			go func() {
-				devices, err := a.service.Devices(a.ctx)
-				if err != nil {
-					log.Println(err)
-					return
-				}
-				a.devicesCh <- devices
-			}()
-
+			{
+				a.devicesOpen = true
+				a.osdShowUntil = time.Time{}
+				go func() {
+					devices, err := a.service.Devices(a.ctx)
+					if err != nil {
+						log.Println(err)
+						return
+					}
+					a.devicesCh <- devices
+				}()
+			}
+		case rectShuffle.contains(mx, my):
+			{
+				go func() {
+					err := a.service.ToggleShuffle(a.ctx)
+					if err != nil {
+						log.Println(err)
+					}
+				}()
+				a.osdShowUntil = time.Now().Add(4 * time.Second)
+			}
+		case rectRepeat.contains(mx, my):
+			{
+				go func() {
+					err := a.service.ToggleRepeat(a.ctx)
+					if err != nil {
+						log.Println(err)
+					}
+				}()
+				a.osdShowUntil = time.Now().Add(4 * time.Second)
+			}
 		default:
 			a.osdShowUntil = time.Time{}
 		}

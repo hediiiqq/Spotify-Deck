@@ -44,6 +44,9 @@ func loadIcons() (map[string]*ebiten.Image, error) {
 		"Volume3":    "icons/volume-1.png",
 		"Volume4":    "icons/volume-2.png",
 		"DJX":        "icons/djx.png",
+		"Shuffle":    "icons/shuffle.png",
+		"Repeat":     "icons/repeat.png",
+		"Repeat1":    "icons/repeat-1.png",
 	}
 
 	res := make(map[string]*ebiten.Image)

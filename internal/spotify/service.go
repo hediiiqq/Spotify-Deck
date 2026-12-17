@@ -29,16 +29,19 @@ type State struct {
 	UpdatedAt time.Time
 	Uri       string
 	IsDj      bool
+	Shuffle   bool
+	Repeat    string
 }
 
 type Service struct {
-	client        *spotify.Client
-	state         State
-	httpClient    *http.Client
-	mutex         sync.RWMutex
-	volTimer      *time.Timer
-	volUpdatedAt  time.Time
-	seekUpdatedAt time.Time
+	client                                           *spotify.Client
+	state                                            State
+	httpClient                                       *http.Client
+	mutex                                            sync.RWMutex
+	volTimer                                         *time.Timer
+	volUpdatedAt                                     time.Time
+	seekUpdatedAt                                    time.Time
+	shuffleUpdatedAt, repeatUpdatedAt, modeUpdatedAt time.Time
 }
 
 func NewService(client *spotify.Client, httpClient *http.Client) *Service {
@@ -127,6 +130,8 @@ func (r *Service) poll(ctx context.Context) {
 		prevProgress := r.state.Progress
 		prevUpdatedAt := r.state.UpdatedAt
 		lastSeekUpdated := r.seekUpdatedAt
+		prevShuffle := r.state.Shuffle
+		prevRepeat := r.state.Repeat
 		r.mutex.RUnlock()
 
 		if prevID == currentState.ID {
@@ -157,6 +162,18 @@ func (r *Service) poll(ctx context.Context) {
 			currentState.Volume = prevVol
 		} else {
 			currentState.Volume = int(SpState.Device.Volume)
+		}
+
+		if time.Since(r.shuffleUpdatedAt).Seconds() < 1.5 {
+			currentState.Shuffle = prevShuffle
+		} else {
+			currentState.Shuffle = SpState.ShuffleState
+		}
+
+		if time.Since(r.repeatUpdatedAt).Seconds() < 1.5 {
+			currentState.Repeat = prevRepeat
+		} else {
+			currentState.Repeat = SpState.RepeatState
 		}
 
 		currentState.Playing = SpState.Playing

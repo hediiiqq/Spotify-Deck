@@ -10,12 +10,14 @@ import (
 )
 
 var rectSeek uiRect = uiRect{385, 265, 373, 44}
-var rectPrev uiRect = uiRect{64, 392, 52, 46}
-var rectPlay uiRect = uiRect{128, 392, 72, 46}
-var rectNext uiRect = uiRect{212, 392, 52, 46}
-var rectLike uiRect = uiRect{276, 392, 52, 46}
-var rectDevice uiRect = uiRect{500, 392, 236, 46}
+var rectPrev uiRect = uiRect{288, 392, 52, 46}
+var rectPlay uiRect = uiRect{360, 392, 80, 46}
+var rectNext uiRect = uiRect{460, 392, 52, 46}
+var rectLike uiRect = uiRect{64, 392, 52, 46}
+var rectDevice uiRect = uiRect{548, 26, 210, 42}
 var rectCover uiRect = uiRect{42, 44, 310, 310}
+var rectShuffle uiRect = uiRect{216, 392, 52, 46}
+var rectRepeat uiRect = uiRect{532, 392, 52, 46}
 
 func (a *App) drawVolumeOSD(screen *ebiten.Image) {
 
@@ -87,8 +89,8 @@ func (a *App) drawControlsOSD(screen *ebiten.Image) {
 
 	// панель для кнопок
 
-	fillRoundedRect(screen, 42, 378, 716, 74, 22, color.NRGBA{255, 255, 255, 20})
-	strokeRoundedRect(screen, 42, 378, 716, 74, 22, 1.5, color.NRGBA{255, 255, 255, 65})
+	fillRoundedRect(screen, 42, 378, 716, 74, 37, color.NRGBA{255, 255, 255, 20})
+	strokeRoundedRect(screen, 42, 378, 716, 74, 37, 1.5, color.NRGBA{255, 255, 255, 65})
 
 	// кнопки play pause
 
@@ -96,23 +98,23 @@ func (a *App) drawControlsOSD(screen *ebiten.Image) {
 	strokeRoundedRect(screen, rectPlay.x, rectPlay.y, rectPlay.w, rectPlay.h, 23, 1, color.NRGBA{255, 255, 255, 70})
 
 	if a.state.Playing {
-		fillRoundedRect(screen, 156, 405, 5, 20, 2, color.White)
-		fillRoundedRect(screen, 167, 405, 5, 20, 2, color.White)
+		fillRoundedRect(screen, 392, 405, 5, 20, 2, color.White)
+		fillRoundedRect(screen, 403, 405, 5, 20, 2, color.White)
 	} else {
-		fillTriangle(screen, 158, 404, 158, 426, 176, 415, color.White)
+		fillTriangle(screen, 394, 404, 394, 426, 412, 415, color.White)
 	}
 
 	// кнопки prev next Like
 
 	// prev
 
-	fillRoundedRect(screen, 80, 406, 3.5, 18, 1.5, color.White)
-	fillTriangle(screen, 99, 406, 99, 424, 84, 415, color.White)
+	fillRoundedRect(screen, 304, 406, 3.5, 18, 1.5, color.White)
+	fillTriangle(screen, 323, 406, 323, 424, 308, 415, color.White)
 
 	// next
 
-	fillTriangle(screen, 229, 406, 229, 424, 244, 415, color.White)
-	fillRoundedRect(screen, 245, 406, 3.5, 18, 1.5, color.White)
+	fillTriangle(screen, 477, 406, 477, 424, 492, 415, color.White)
+	fillRoundedRect(screen, 493, 406, 3.5, 18, 1.5, color.White)
 
 	// like
 
@@ -124,14 +126,14 @@ func (a *App) drawControlsOSD(screen *ebiten.Image) {
 		colorL = color.NRGBA{165, 165, 175, 255}
 	}
 
-	vector.FillCircle(screen, 297, 412, 6, colorL, true)
-	vector.FillCircle(screen, 307, 412, 6, colorL, true)
-	fillTriangle(screen, 291.5, 414, 312.5, 414, 302, 426, colorL)
+	vector.FillCircle(screen, 85, 412, 6, colorL, true)
+	vector.FillCircle(screen, 95, 412, 6, colorL, true)
+	fillTriangle(screen, 79.5, 414, 100.5, 414, 90, 426, colorL)
 
 	// device
 
-	fillRoundedRect(screen, rectDevice.x, rectDevice.y, rectDevice.w, rectDevice.h, 23, color.NRGBA{255, 255, 255, 25})
-	strokeRoundedRect(screen, rectDevice.x, rectDevice.y, rectDevice.w, rectDevice.h, 23, 1, color.NRGBA{255, 255, 255, 65})
+	fillRoundedRect(screen, rectDevice.x, rectDevice.y, rectDevice.w, rectDevice.h, 21, color.NRGBA{255, 255, 255, 25})
+	strokeRoundedRect(screen, rectDevice.x, rectDevice.y, rectDevice.w, rectDevice.h, 21, 1, color.NRGBA{255, 255, 255, 65})
 
 	deviceName := a.state.Device
 
@@ -140,7 +142,37 @@ func (a *App) drawControlsOSD(screen *ebiten.Image) {
 	}
 
 	devOp := &text.DrawOptions{}
-	devOp.GeoM.Translate(618, 406)
+	devOp.GeoM.Translate(653, 39)
 	devOp.PrimaryAlign = text.AlignCenter
 	text.Draw(screen, deviceName, a.fonts.Small, devOp)
+
+	// shuffle
+
+	if a.state.Shuffle {
+		drawIcon(screen, a.icons["Shuffle"], 231, 404, 22, color.RGBA{30, 215, 96, 255})
+		vector.FillCircle(screen, 242, 432, 2.5, color.RGBA{30, 215, 96, 255}, true)
+	} else {
+		drawIcon(screen, a.icons["Shuffle"], 231, 404, 22, color.NRGBA{255, 255, 255, 140})
+	}
+
+	// repeat
+
+	switch a.state.Repeat {
+	case "context":
+		{
+			drawIcon(screen, a.icons["Repeat"], 547, 404, 22, color.RGBA{30, 215, 96, 255})
+			vector.FillCircle(screen, 558, 432, 2.5, color.RGBA{30, 215, 96, 255}, true)
+		}
+	case "track":
+		{
+			drawIcon(screen, a.icons["Repeat1"], 547, 404, 22, color.RGBA{30, 215, 96, 255})
+			vector.FillCircle(screen, 558, 432, 2.5, color.RGBA{30, 215, 96, 255}, true)
+		}
+	default:
+		{
+			drawIcon(screen, a.icons["Repeat"], 547, 404, 22, color.NRGBA{255, 255, 255, 140})
+		}
+
+	}
+
 }

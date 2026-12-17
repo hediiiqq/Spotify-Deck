@@ -217,6 +217,56 @@ func (r *Service) AdjustVolume(ctx context.Context, delta int) {
 
 }
 
+func (r *Service) ToggleShuffle(ctx context.Context) error {
+
+	shuffleState := r.ReadState()
+
+	r.shuffleUpdatedAt = time.Now()
+
+	next := !shuffleState.Shuffle
+
+	r.mutex.Lock()
+	r.state.Shuffle = next
+	r.mutex.Unlock()
+
+	err := r.client.Shuffle(ctx, next)
+	if err != nil {
+		return err
+	}
+
+	return nil
+
+}
+
+func (r *Service) ToggleRepeat(ctx context.Context) error {
+
+	cur := r.ReadState().Repeat
+
+	r.repeatUpdatedAt = time.Now()
+
+	var next string
+
+	switch cur {
+	case "off":
+		next = "context"
+	case "context":
+		next = "track"
+	default:
+		next = "off"
+	}
+	r.mutex.Lock()
+	r.state.Repeat = next
+	r.mutex.Unlock()
+
+	err := r.client.Repeat(ctx, next)
+	if err != nil {
+		return err
+	}
+
+	return nil
+
+}
+
 func (r *Service) pollAfterSwitch(ctx context.Context, prevID string) {
 	time.Sleep(250 * time.Millisecond)
 	r.poll(ctx)
