@@ -55,19 +55,25 @@ func (r *Service) TogglePlayPause(ctx context.Context) error {
 
 func (r *Service) Next(ctx context.Context) error {
 
+	prevID := r.ReadState().ID
+
 	err := r.client.Next(ctx)
 	if err != nil {
 		return err
 	}
+	r.pollAfterSwitch(ctx, prevID)
 	return nil
 }
 
 func (r *Service) Previous(ctx context.Context) error {
 
+	prevID := r.ReadState().ID
+
 	err := r.client.Previous(ctx)
 	if err != nil {
 		return err
 	}
+	r.pollAfterSwitch(ctx, prevID)
 	return nil
 }
 
@@ -209,4 +215,14 @@ func (r *Service) AdjustVolume(ctx context.Context, delta int) {
 		}
 	})
 
+}
+
+func (r *Service) pollAfterSwitch(ctx context.Context, prevID string) {
+	time.Sleep(250 * time.Millisecond)
+	r.poll(ctx)
+
+	if r.ReadState().ID == prevID {
+		time.Sleep(250 * time.Millisecond)
+		r.poll(ctx)
+	}
 }

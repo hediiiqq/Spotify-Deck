@@ -25,6 +25,10 @@ type colorKey struct {
 	b uint8
 }
 
+type rgbF struct {
+	r, g, b float64
+}
+
 func downloadCover(url string) (image.Image, error) {
 
 	reps, err := http.Get(url)
@@ -123,9 +127,8 @@ func extractColors(img image.Image) (color.RGBA, color.RGBA) {
 
 }
 
-func makeGradient(c1, c2 color.RGBA) *ebiten.Image {
+func makeGradient(img *ebiten.Image, c1, c2 color.RGBA) *ebiten.Image {
 
-	img := ebiten.NewImage(2, 2)
 	dark := color.RGBA{18, 18, 18, 255}
 
 	img.Set(0, 0, c1)
@@ -168,5 +171,41 @@ func roundCover(src *ebiten.Image, size int, radius float32) *ebiten.Image {
 	op.GeoM.Scale(float64(size)/float64(src.Bounds().Dx()), float64(size)/float64(src.Bounds().Dy()))
 	out.DrawImage(src, op)
 	return out
+
+}
+
+func toRGBF(c color.RGBA) rgbF {
+
+	r := float64(c.R)
+	g := float64(c.G)
+	b := float64(c.B)
+	return rgbF{r, g, b}
+}
+
+func toRGBA(f rgbF) color.RGBA {
+
+	r := uint8(f.r)
+	g := uint8(f.g)
+	b := uint8(f.b)
+
+	return color.RGBA{r, g, b, 255}
+
+}
+
+func lerpRGB(cur, target rgbF, t float64) rgbF {
+
+	r := cur.r + (target.r-cur.r)*t
+	g := cur.g + (target.g-cur.g)*t
+	b := cur.b + (target.b-cur.b)*t
+	return rgbF{r, g, b}
+}
+
+func targetAlpha(visible bool) float64 {
+
+	if visible {
+		return 1.0
+	} else {
+		return 0.0
+	}
 
 }

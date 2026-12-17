@@ -28,6 +28,7 @@ type State struct {
 	Liked     bool
 	UpdatedAt time.Time
 	Uri       string
+	IsDj      bool
 }
 
 type Service struct {
@@ -162,7 +163,26 @@ func (r *Service) poll(ctx context.Context) {
 		currentState.Device = SpState.Device.Name
 		currentState.Uri = string(SpState.Item.URI)
 		currentState.Duration = time.Duration(SpState.Item.Duration) * time.Millisecond
-		currentState.Volume = int(SpState.Device.Volume)
+
+	} else if SpState.Playing {
+		currentState.IsDj = true
+		currentState.Playing = true
+		currentState.Name = "DJ X"
+		currentState.Artist = "Spotify AI DJ"
+		currentState.UpdatedAt = time.Now()
+
+		r.mutex.RLock()
+
+		lastVolUpdate := r.volUpdatedAt
+		prevVol := r.state.Volume
+		r.mutex.RUnlock()
+
+		if time.Since(lastVolUpdate).Seconds() < 1.5 {
+			currentState.Volume = prevVol
+		} else {
+			currentState.Volume = int(SpState.Device.Volume)
+		}
+
 	}
 
 	r.mutex.Lock()

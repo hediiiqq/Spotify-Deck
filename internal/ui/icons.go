@@ -43,6 +43,7 @@ func loadIcons() (map[string]*ebiten.Image, error) {
 		"Volume2":    "icons/volume.png",
 		"Volume3":    "icons/volume-1.png",
 		"Volume4":    "icons/volume-2.png",
+		"DJX":        "icons/djx.png",
 	}
 
 	res := make(map[string]*ebiten.Image)
@@ -52,6 +53,15 @@ func loadIcons() (map[string]*ebiten.Image, error) {
 		imgBytes, err := icons.ReadFile(v)
 		if err != nil {
 			return nil, err
+		}
+
+		if k == "DJX" {
+			png, err := decodePNG(imgBytes, false)
+			if err != nil {
+				return nil, err
+			}
+			res[k] = png
+			continue
 		}
 
 		png, err := decodePNG(imgBytes, true)

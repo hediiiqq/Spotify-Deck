@@ -15,6 +15,7 @@ var rectPlay uiRect = uiRect{128, 392, 72, 46}
 var rectNext uiRect = uiRect{212, 392, 52, 46}
 var rectLike uiRect = uiRect{276, 392, 52, 46}
 var rectDevice uiRect = uiRect{500, 392, 236, 46}
+var rectCover uiRect = uiRect{42, 44, 310, 310}
 
 func (a *App) drawVolumeOSD(screen *ebiten.Image) {
 

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -88,5 +89,17 @@ func fillTriangle(dst *ebiten.Image, x1, y1, x2, y2, x3, y3 float32, clr color.C
 	op.AntiAlias = true
 	op.ColorScale.ScaleWithColor(clr)
 	vector.FillPath(dst, &p, nil, op)
+
+}
+
+func lerp(cur, target, t float64) float64 {
+
+	res := cur + (target-cur)*t
+
+	if math.Abs(target-res) < 0.005 {
+		return target
+	}
+
+	return res
 
 }
